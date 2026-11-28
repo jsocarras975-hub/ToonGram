@@ -28,11 +28,12 @@ jobs:
           distribution: temurin
           java-version: '17'
 
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-
+      # GitHub's ubuntu runners ship an Android SDK already; android-actions/setup-android@v3
+      # fails on current images (it tries to install the removed legacy 'tools' package),
+      # so use the preinstalled SDK directly.
       - name: Install SDK packages (platform 36, build-tools 36, NDK 27.2, CMake 3.22.1)
         run: |
+          yes | sdkmanager --licenses > /dev/null || true
           sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
       - name: Inject APP_ID / APP_HASH from secrets into BuildVars.java
