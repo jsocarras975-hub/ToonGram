@@ -33,8 +33,10 @@ jobs:
       # so use the preinstalled SDK directly.
       - name: Install SDK packages (platform 36, build-tools 36, NDK 27.2, CMake 3.22.1)
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+          SDKMANAGER="$(ls -d "${ANDROID_HOME:-/usr/local/lib/android/sdk}"/cmdline-tools/*/bin 2>/dev/null | sort -V | tail -1)/sdkmanager"
+          echo "Using $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
 
       - name: Inject APP_ID / APP_HASH from secrets into BuildVars.java
         env:
