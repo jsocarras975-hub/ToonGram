@@ -11412,6 +11412,10 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public boolean sendTyping(long dialogId, long threadMsgId, int action, String emojicon, int classGuid) {
+        if (ToonGramConfig.isGhostMode()) {
+            // ToonGram ghost mode: never send typing indicators.
+            return false;
+        }
         if (action < 0 || action >= sendingTypings.length || dialogId == 0) {
             return false;
         }
@@ -14593,6 +14597,13 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     private void completeReadTask(ReadTask task) {
+        if (ToonGramConfig.isGhostMode()) {
+            // ToonGram ghost mode: never send the read receipt. Local read
+            // state was already updated by markDialogAsRead/markMessageAsRead2,
+            // and every caller removes the task from its list after this call,
+            // so returning early simply drops the receipt.
+            return;
+        }
         if (task.replyId != 0 && task.monoForumPeerId == 0) {
             TLRPC.TL_messages_readDiscussion req = new TLRPC.TL_messages_readDiscussion();
             req.msg_id = (int) task.replyId;
@@ -14695,6 +14706,12 @@ public class MessagesController extends BaseController implements NotificationCe
     }
 
     public void markMentionsAsRead(long dialogId, long topicId) {
+        if (ToonGramConfig.isGhostMode()) {
+            // ToonGram ghost mode: keep the local mention count reset below
+            // from leaking a read receipt to the server.
+            getMessagesStorage().resetMentionsCount(dialogId, topicId, 0);
+            return;
+        }
         if (DialogObject.isEncryptedDialog(dialogId) || dialogId == getUserConfig().getClientUserId()) {
             return;
         }
