@@ -1,0 +1,63 @@
+name: Build ToonGram
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - '.github/workflows/build.yml'
+      - 'TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java'
+      - 'TMessagesProj/src/main/res/values/strings.xml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/share/boost /usr/share/swift /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install SDK packages (platform 36, build-tools 36, NDK 27.2, CMake 3.22.1)
+        run: |
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+
+      - name: Inject APP_ID / APP_HASH from secrets into BuildVars.java
+        env:
+          TG_APP_ID: ${{ secrets.APP_ID }}
+          TG_APP_HASH: ${{ secrets.APP_HASH }}
+        run: |
+          if [ -z "$TG_APP_ID" ] || [ -z "$TG_APP_HASH" ]; then
+            echo "::error::APP_ID / APP_HASH secrets are not set"
+            exit 1
+          fi
+          BV=TMessagesProj/src/main/java/org/telegram/messenger/BuildVars.java
+          sed -i -E "s/public static int APP_ID = [0-9]+;/public static int APP_ID = ${TG_APP_ID};/" "$BV"
+          sed -i -E "s/public static String APP_HASH = \"[0-9a-fA-F]+\";/public static String APP_HASH = \"${TG_APP_HASH}\";/" "$BV"
+          # verify injection happened, without printing the values
+          grep -q "public static int APP_ID = ${TG_APP_ID};" "$BV" && echo "APP_ID injected"
+          grep -q "public static String APP_HASH = \"${TG_APP_HASH}\";" "$BV" && echo "APP_HASH injected"
+
+      - name: Build debug APK (afat flavor)
+        run: ./gradlew :TMessagesProj_App:assembleAfatDebug --no-daemon --stacktrace
+
+      - name: Upload APK
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ToonGram-debug-apk
+          path: TMessagesProj_App/build/outputs/apk/**/*.apk
+          if-no-files-found: warn
