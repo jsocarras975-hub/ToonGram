@@ -124,6 +124,7 @@ import org.telegram.messenger.BirthdayController;
 import org.telegram.messenger.BotForumHelper;
 import org.telegram.messenger.BotWebViewVibrationEffect;
 import org.telegram.messenger.BuildVars;
+import org.telegram.messenger.ToonGramConfig;
 import org.telegram.messenger.ChatObject;
 import org.telegram.messenger.ContactsController;
 import org.telegram.messenger.DialogObject;
@@ -12426,6 +12427,23 @@ public class ChatActivityEnterView extends FrameLayout implements
                 }
                 if (isInScheduleMode() && scheduleDate == 0) {
                     AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (n, s, r) -> onGifSelected(view, gif, query, parent, n, s, r, entry, invertMedia), resourcesProvider);
+                } else if (ToonGramConfig.isStickerConfirm() && !toongramSendConfirmed) {
+                    // ToonGram: confirm before sending a GIF tapped in the picker
+                    AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity, resourcesProvider);
+                    builder.setTitle("ToonGram");
+                    builder.setMessage("Send this GIF?");
+                    builder.setPositiveButton(getString(R.string.Send), (dialogInterface, i) -> {
+                        toongramSendConfirmed = true;
+                        onGifSelected(view, gif, query, parent, notify, scheduleDate, scheduleRepeatPeriod, entry, invertMedia);
+                        toongramSendConfirmed = false;
+                    });
+                    builder.setNegativeButton(getString(R.string.Cancel), null);
+                    AlertDialog dialog = builder.create();
+                    if (parentFragment != null) {
+                        parentFragment.showDialog(dialog);
+                    } else {
+                        dialog.show();
+                    }
                 } else {
                     if (slowModeTimer > 0 && !isInScheduleMode()) {
                         if (delegate != null) {
@@ -12774,6 +12792,23 @@ public class ChatActivityEnterView extends FrameLayout implements
         }
         if (isInScheduleMode() && scheduleDate == 0) {
             AlertsCreator.createScheduleDatePickerDialog(parentActivity, parentFragment.getDialogId(), (n, s, r) -> onStickerSelected(sticker, query, parent, sendAnimationData, clearsInputField, n, s, r), resourcesProvider);
+        } else if (ToonGramConfig.isStickerConfirm() && !toongramSendConfirmed) {
+            // ToonGram: confirm before sending a sticker tapped in the picker
+            AlertDialog.Builder builder = new AlertDialog.Builder(parentActivity, resourcesProvider);
+            builder.setTitle("ToonGram");
+            builder.setMessage("Send this sticker?");
+            builder.setPositiveButton(getString(R.string.Send), (dialogInterface, i) -> {
+                toongramSendConfirmed = true;
+                onStickerSelected(sticker, query, parent, sendAnimationData, clearsInputField, notify, scheduleDate, scheduleRepeatPeriod);
+                toongramSendConfirmed = false;
+            });
+            builder.setNegativeButton(getString(R.string.Cancel), null);
+            AlertDialog dialog = builder.create();
+            if (parentFragment != null) {
+                parentFragment.showDialog(dialog);
+            } else {
+                dialog.show();
+            }
         } else {
             AlertsCreator.ensurePaidMessageConfirmation(currentAccount, dialog_id, 1, stars -> {
                 final Runnable runnable = () -> {
@@ -15951,6 +15986,8 @@ public class ChatActivityEnterView extends FrameLayout implements
     }
 
     private boolean isLiveComment;
+    // ToonGram: re-entry guard for the sticker/GIF send confirmation dialog
+    private boolean toongramSendConfirmed;
     public void setLiveComment(boolean isLiveComment, boolean isAdmin) {
         if (this.isLiveComment == isLiveComment) return;
         this.isLiveComment = isLiveComment;
