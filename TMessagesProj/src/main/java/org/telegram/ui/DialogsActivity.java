@@ -13434,6 +13434,10 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             });
         }
 
+        io.add(R.drawable.msg_settings, "ToonGram", () -> {
+            presentFragment(new ToonGramSettingsActivity());
+        });
+
         if (proxyMenuSubItem != null) {
             ThemeBind.textColor(proxyMenuSubItem.subtextView, Theme.key_groupcreate_sectionText, getResourceProvider());
             proxyMenuSubItem.setOnClickListener(v -> {
