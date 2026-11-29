@@ -1087,6 +1087,18 @@ public class NotificationsController extends BaseController implements Notificat
             FileLog.d("NotificationsController: processNewMessages msgs.size()=" + (messageObjects == null ? "null" : messageObjects.size()) + " isLast=" + isLast + " isFcm=" + isFcm + ")");
         }
 
+        // ToonGram keyword filter: drop notifications for incoming messages
+        // whose text matches a user keyword. The messages themselves still
+        // arrive, sync and badge normally - only the alert is suppressed.
+        if (messageObjects != null && ToonGramConfig.isKeywordFilterEnabled()) {
+            for (int i = messageObjects.size() - 1; i >= 0; i--) {
+                MessageObject mo = messageObjects.get(i);
+                if (mo != null && !mo.isOutOwner() && (ToonGramConfig.matchesKeywordFilter(mo.messageText) || (mo.messageOwner != null && ToonGramConfig.matchesKeywordFilter(mo.messageOwner.message)))) {
+                    messageObjects.remove(i);
+                }
+            }
+        }
+
         if (messageObjects != null) {
             for (int i = 0; i < messageObjects.size(); ++i) {
                 final MessageObject messageObject = messageObjects.get(i);
