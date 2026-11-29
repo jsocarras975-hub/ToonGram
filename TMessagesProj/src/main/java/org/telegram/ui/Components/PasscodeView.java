@@ -70,6 +70,8 @@ import org.telegram.messenger.LocaleController;
 import org.telegram.messenger.NotificationCenter;
 import org.telegram.messenger.R;
 import org.telegram.messenger.SharedConfig;
+import org.telegram.messenger.ToonGramConfig;
+import org.telegram.messenger.UserConfig;
 import org.telegram.messenger.support.fingerprint.FingerprintManagerCompat;
 import org.telegram.ui.ActionBar.Theme;
 import org.telegram.ui.Components.blur3.BlurredBackgroundDrawableViewFactory;
@@ -1108,7 +1110,22 @@ public class PasscodeView extends FrameLayout implements NotificationCenter.Noti
                 onPasscodeError();
                 return;
             }
-            if (!SharedConfig.checkPasscode(password)) {
+            // ToonGram fake PIN: a second code that unlocks into a designated
+            // decoy account slot instead of the currently selected account.
+            // Checked before the real passcode; the unlock flow below then
+            // proceeds as normal, revealing the switched account.
+            boolean toongramFakePin = false;
+            int fakePinAccount = ToonGramConfig.getFakePinAccount();
+            if (ToonGramConfig.hasFakePin() && fakePinAccount != UserConfig.selectedAccount
+                    && UserConfig.isValidAccount(fakePinAccount)
+                    && ToonGramConfig.checkFakePin(password)) {
+                toongramFakePin = true;
+                Activity parentActivity = AndroidUtilities.findActivity(getContext());
+                if (parentActivity instanceof LaunchActivity) {
+                    ((LaunchActivity) parentActivity).switchToAccount(fakePinAccount, true);
+                }
+            }
+            if (!toongramFakePin && !SharedConfig.checkPasscode(password)) {
                 SharedConfig.increaseBadPasscodeTries();
                 if (SharedConfig.passcodeRetryInMs > 0) {
                     checkRetryTextView();

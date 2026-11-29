@@ -98,6 +98,16 @@ public class ToonGramConfig {
         return false;
     }
 
+    // ---- Anti-delete (item 7) ----
+
+    public static boolean isAntiDelete() {
+        return getPrefs().getBoolean("anti_delete", false);
+    }
+
+    public static void setAntiDelete(boolean enabled) {
+        getPrefs().edit().putBoolean("anti_delete", enabled).apply();
+    }
+
     // ---- Fake PIN (item 8) ----
 
     /** SHA-256 hex of the fake PIN, or null when no fake PIN is set. */
@@ -120,5 +130,51 @@ public class ToonGramConfig {
 
     public static void setFakePinAccount(int account) {
         getPrefs().edit().putInt("fake_pin_account", account).apply();
+    }
+
+    public static boolean hasFakePin() {
+        return getFakePinHash() != null && getFakePinAccount() >= 0;
+    }
+
+    /**
+     * Sets (or replaces) the fake PIN and its target account slot. The PIN is
+     * stored as a salted SHA-256 (salt|pin|salt), the same scheme SharedConfig
+     * uses for the real passcode - never in plain text.
+     */
+    public static void setFakePin(String pin, int account) {
+        byte[] salt = new byte[16];
+        Utilities.random.nextBytes(salt);
+        getPrefs().edit()
+                .putString("fake_pin_salt", android.util.Base64.encodeToString(salt, android.util.Base64.NO_WRAP))
+                .putString("fake_pin_hash", hashPin(salt, pin))
+                .putInt("fake_pin_account", account)
+                .apply();
+    }
+
+    public static void clearFakePin() {
+        getPrefs().edit().remove("fake_pin_hash").remove("fake_pin_salt").remove("fake_pin_account").apply();
+    }
+
+    public static boolean checkFakePin(String pin) {
+        String hash = getFakePinHash();
+        String saltBase64 = getPrefs().getString("fake_pin_salt", null);
+        if (hash == null || saltBase64 == null || pin == null) {
+            return false;
+        }
+        try {
+            byte[] salt = android.util.Base64.decode(saltBase64, android.util.Base64.NO_WRAP);
+            return hash.equals(hashPin(salt, pin));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static String hashPin(byte[] salt, String pin) {
+        byte[] pinBytes = pin.getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        byte[] bytes = new byte[32 + pinBytes.length];
+        System.arraycopy(salt, 0, bytes, 0, 16);
+        System.arraycopy(pinBytes, 0, bytes, 16, pinBytes.length);
+        System.arraycopy(salt, 0, bytes, pinBytes.length + 16, 16);
+        return Utilities.bytesToHex(Utilities.computeSHA256(bytes, 0, bytes.length));
     }
 }
