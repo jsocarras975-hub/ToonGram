@@ -1385,6 +1385,53 @@ public class ChatActivity extends BaseFragment implements
         return new ChatActivity(bundle);
     }
 
+    // ToonGram: "Delete all my messages here" - pages through own messages
+    // via messages.search (from_id = self) and deletes them in batches of
+    // 100, for everyone. Capped at 30 pages (3,000 messages) per invocation.
+    private void toongramConfirmDeleteMyMessages() {
+        AlertDialog.Builder builder = new AlertDialog.Builder(getParentActivity(), getResourceProvider());
+        builder.setTitle("ToonGram");
+        builder.setMessage("Delete ALL of your messages in this chat, for everyone? This cannot be undone.");
+        builder.setPositiveButton(getString(R.string.Delete), (dialogInterface, i) -> toongramDeleteMyMessagesPage(0, 0));
+        builder.setNegativeButton(getString(R.string.Cancel), null);
+        showDialog(builder.create());
+    }
+
+    private void toongramDeleteMyMessagesPage(int offsetId, int page) {
+        TLRPC.TL_messages_search req = new TLRPC.TL_messages_search();
+        req.peer = getMessagesController().getInputPeer(dialog_id);
+        req.q = "";
+        req.filter = new TLRPC.TL_inputMessagesFilterEmpty();
+        req.from_id = getMessagesController().getInputPeer(getUserConfig().getClientUserId());
+        req.limit = 100;
+        req.offset_id = offsetId;
+        getConnectionsManager().sendRequest(req, (response, error) -> AndroidUtilities.runOnUIThread(() -> {
+            if (error != null || !(response instanceof TLRPC.messages_Messages)) {
+                return;
+            }
+            TLRPC.messages_Messages res = (TLRPC.messages_Messages) response;
+            if (res.messages.isEmpty()) {
+                return;
+            }
+            ArrayList<Integer> ids = new ArrayList<>();
+            int minId = Integer.MAX_VALUE;
+            for (TLRPC.Message message : res.messages) {
+                if (message != null && message.id > 0) {
+                    ids.add(message.id);
+                    if (message.id < minId) {
+                        minId = message.id;
+                    }
+                }
+            }
+            if (!ids.isEmpty()) {
+                getMessagesController().deleteMessages(ids, null, null, dialog_id, 0, true, 0);
+            }
+            if (res.messages.size() >= 100 && page < 30 && minId != Integer.MAX_VALUE) {
+                toongramDeleteMyMessagesPage(minId, page + 1);
+            }
+        }));
+    }
+
     public void deleteHistory(int dateSelectedStart, int dateSelectedEnd, boolean forAll) {
         chatAdapter.frozenMessages.clear();
         for (int i = 0; i < messages.size(); i++) {
@@ -1681,6 +1728,7 @@ public class ChatActivity extends BaseFragment implements
     private final static int chat_menu_search = -1;
     private final static int chat_menu_options = -2;
     private final static int clear_history = 15;
+    private final static int toongram_delete_my_messages = 9001;
     private final static int delete_chat = 16;
     private final static int share_contact = 17;
     private final static int mute = 18;
@@ -3849,6 +3897,11 @@ public class ChatActivity extends BaseFragment implements
                         return;
                     }
                     showDialog(AlertsCreator.createTTLAlert(getParentActivity(), currentEncryptedChat, themeDelegate).create());
+                } else if (id == toongram_delete_my_messages) {
+                    if (getParentActivity() == null) {
+                        return;
+                    }
+                    toongramConfirmDeleteMyMessages();
                 } else if (id == clear_history || id == delete_chat || id == auto_delete_timer) {
                     if (getParentActivity() == null) {
                         return;
@@ -4425,6 +4478,9 @@ public class ChatActivity extends BaseFragment implements
             if (!isTopic && !ChatObject.isMonoForum(currentChat)) {
                 clearHistoryItem = headerItem.lazilyAddSubItem(clear_history, R.drawable.msg_clear,
                     LocaleController.getString(UserObject.isBotForum(currentUser) ? R.string.ClearAllHistory : R.string.ClearHistory));
+            }
+            if (!isTopic && currentEncryptedChat == null) {
+                headerItem.lazilyAddSubItem(toongram_delete_my_messages, R.drawable.msg_delete, "Delete all my messages here");
             }
             boolean addedSettings = false;
             if (!isTopic) {

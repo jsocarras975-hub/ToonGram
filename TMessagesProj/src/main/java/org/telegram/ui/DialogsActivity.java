@@ -13438,6 +13438,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
             presentFragment(new ToonGramSettingsActivity());
         });
 
+        io.add(R.drawable.msg_download, "Downloads", () -> {
+            showSearch(true, true, true);
+            fragmentSearchFieldWatcher.toggleSearch(true);
+        });
+
         if (proxyMenuSubItem != null) {
             ThemeBind.textColor(proxyMenuSubItem.subtextView, Theme.key_groupcreate_sectionText, getResourceProvider());
             proxyMenuSubItem.setOnClickListener(v -> {
