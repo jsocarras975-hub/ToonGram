@@ -3441,9 +3441,11 @@ public class DialogsActivity extends BaseFragment implements NotificationCenter.
                 // a new drawable (also when the view is recreated after a theme switch made elsewhere): remember its tint, the
                 // theme hook only recolors when the color differs from the last one applied
                 logoDrawable.setColorFilter(lastLogoDrawableColor = getThemedColor(Theme.key_telegram_color_dialogsLogo), PorterDuff.Mode.MULTIPLY);
-                // ToonGram: show the app name as text; the stock code replaces it with the
-                // telegram_logo_2 wordmark image, which is why the header kept saying "Telegram"
-                SpannableStringBuilder ssb = new SpannableStringBuilder(getString(R.string.AppName));
+                // ToonGram: hardcode the header title as a literal. getString(R.string.AppName)
+                // cannot be trusted here: AppName is excluded from the built-in generated
+                // localization (TelegramStringsTask GENERATED_EXCLUSIONS) and LocaleController
+                // resolves it from Telegram's server language pack, which returns "Telegram".
+                SpannableStringBuilder ssb = new SpannableStringBuilder("ToonGram");
                 actionBar.setTitle(ssb, statusDrawable);
                 updateStatus(UserConfig.getInstance(currentAccount).getCurrentUser(), false);
             }
